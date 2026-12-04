@@ -6,20 +6,26 @@ use Claroline\AppBundle\API\Crud;
 use Claroline\AppBundle\Event\Crud\CreateEvent;
 use Claroline\AppBundle\Event\Crud\DeleteEvent;
 use Claroline\CoreBundle\Entity\File\PublicFile;
+use Claroline\CoreBundle\Entity\User;
 use Claroline\CoreBundle\Manager\FileManager;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 class PublicFileSubscriber implements EventSubscriberInterface
 {
     /** @var FileManager */
     private $fileManager;
+    /** @var TokenStorageInterface */
+    private $tokenStorage;
 
     public function __construct(
-        FileManager $fileManager
+        FileManager $fileManager,
+        TokenStorageInterface $tokenStorage
     ) {
         $this->fileManager = $fileManager;
+        $this->tokenStorage = $tokenStorage;
     }
 
     public static function getSubscribedEvents(): array
@@ -48,7 +54,9 @@ class PublicFileSubscriber implements EventSubscriberInterface
         $extension = !method_exists($tmpFile, 'getClientOriginalExtension') || !$tmpFile->getClientOriginalExtension() ?
             $tmpFile->guessExtension() :
             $tmpFile->getClientOriginalExtension();
-        $hashName = Uuid::uuid4()->toString().'.'.$extension;
+        // CEP : refuse les extensions exécutables par le serveur (voir FileManager::getSafeExtension())
+        $extension = $this->fileManager->getSafeExtension($extension);
+        $hashName = Uuid::uuid4()->toString().('' !== $extension ? '.'.$extension : '');
         $prefix = 'data'.DIRECTORY_SEPARATOR.$directoryName;
         $url = $prefix.DIRECTORY_SEPARATOR.$hashName;
 
@@ -58,6 +66,13 @@ class PublicFileSubscriber implements EventSubscriberInterface
         $publicFile->setMimeType($mimeType);
         $publicFile->setCreationDate(new \DateTime());
         $publicFile->setUrl($url);
+
+        // CEP : l'auteur est enregistré pour réserver la modification et la suppression (PublicFileVoter)
+        $token = $this->tokenStorage->getToken();
+        $user = $token ? $token->getUser() : null;
+        if ($user instanceof User && !$publicFile->getCreator()) {
+            $publicFile->setCreator($user);
+        }
 
         $tmpFile->move($this->fileManager->getDirectory().DIRECTORY_SEPARATOR.$prefix, $hashName);
     }

@@ -208,6 +208,9 @@ class FileController
      */
     public function fileSaveAction(Request $request)
     {
+        // CEP : cette route déposait un fichier public sans aucun contrôle, y compris pour un anonyme
+        $this->checkPermission('IS_AUTHENTICATED_REMEMBERED', null, [], true);
+
         $url = null;
         $fileName = $request->get('fileName');
         $objectClass = $request->get('objectClass');

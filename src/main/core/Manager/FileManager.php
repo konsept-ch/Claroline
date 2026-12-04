@@ -16,6 +16,7 @@ use Claroline\AppBundle\Persistence\ObjectManager;
 use Claroline\CoreBundle\Entity\File\PublicFile;
 use Claroline\CoreBundle\Entity\File\PublicFileUse;
 use Claroline\CoreBundle\Library\Configuration\PlatformConfigurationHandler;
+use Claroline\CoreBundle\Validator\Exception\InvalidDataException;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
@@ -24,6 +25,20 @@ use Symfony\Component\HttpFoundation\File\File;
 class FileManager
 {
     const MAX_FILES = 1000;
+
+    /**
+     * CEP : extensions refusées pour un fichier public.
+     *
+     * Les fichiers publics sont servis tels quels sous `/data` : rien de ce qui y est stocké ne doit
+     * pouvoir être exécuté ou interprété par le serveur web.
+     * Les variantes de PHP (`php5`, `phtml`, `phar`…) sont refusées par préfixe, voir `getSafeExtension()`.
+     * Le HTML est refusé aussi : servi depuis le domaine de la plateforme, il permettrait d'y exécuter
+     * du JavaScript.
+     */
+    const FORBIDDEN_PUBLIC_EXTENSIONS = [
+        'asp', 'aspx', 'bash', 'cgi', 'htaccess', 'htm', 'html', 'htpasswd', 'jsp', 'jspx',
+        'pl', 'py', 'sh', 'shtml', 'xhtml',
+    ];
 
     /** @var string */
     private $fileDir;
@@ -53,6 +68,28 @@ class FileManager
         $this->config = $config;
         $this->om = $om;
         $this->crud = $crud;
+    }
+
+    /**
+     * CEP : valide l'extension sous laquelle un fichier public sera stocké.
+     *
+     * @throws InvalidDataException si l'extension peut être exécutée ou interprétée par le serveur
+     */
+    public function getSafeExtension(?string $extension): string
+    {
+        $extension = strtolower(trim((string) $extension));
+        if ('' === $extension) {
+            return '';
+        }
+
+        if (!preg_match('/^[a-z0-9]{1,16}$/', $extension)
+            || preg_match('/^(php|pht|phar)/', $extension)
+            || in_array($extension, static::FORBIDDEN_PUBLIC_EXTENSIONS, true)
+        ) {
+            throw new InvalidDataException(sprintf('Unauthorized file extension "%s".', $extension));
+        }
+
+        return $extension;
     }
 
     /**
@@ -139,7 +176,8 @@ class FileManager
         $directoryName = $this->getActiveDirectoryName();
         $size = filesize($tmpFile);
         $mimeType = $tmpFile->getMimeType();
-        $hashName = Uuid::uuid4()->toString().'.'.$tmpFile->guessExtension();
+        $extension = $this->getSafeExtension($tmpFile->guessExtension());
+        $hashName = Uuid::uuid4()->toString().('' !== $extension ? '.'.$extension : '');
         $prefix = 'data'.DIRECTORY_SEPARATOR.$directoryName;
         $url = $prefix.DIRECTORY_SEPARATOR.$hashName;
 
@@ -190,6 +228,7 @@ class FileManager
                 $extension = $matches[1];
             }
         }
+        $extension = $this->getSafeExtension($extension);
         $hashName = Uuid::uuid4()->toString();
         if (!empty($extension)) {
             $hashName .= '.'.$extension;

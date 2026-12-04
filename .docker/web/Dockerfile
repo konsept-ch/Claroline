@@ -103,6 +103,8 @@ COPY ./.docker/web/config/php.ini /usr/local/etc/php/
 COPY ./.docker/web/files/apache2/claroline.conf /etc/apache2/sites-available/
 COPY ./.docker/web/files/apache2/claroline-ssl.conf /etc/apache2/sites-available/
 RUN a2dissite 000-default && a2dissite default-ssl && a2ensite claroline.conf
+COPY ./.docker/web/files/apache2/zz-block-data-php.conf /etc/apache2/conf-available/
+RUN a2enconf zz-block-data-php
 
 COPY . /var/www/html/claroline
 WORKDIR /var/www/html/claroline
