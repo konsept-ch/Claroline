@@ -19,6 +19,7 @@ services:
         tags: [kernel.event_subscriber]
         arguments:
             - '@Claroline\CoreBundle\Manager\FileManager'
+            - '@security.token_storage'
 
     Claroline\CoreBundle\Subscriber\Crud\ResourceNodeSubscriber:
         tags: [ kernel.event_subscriber ]
