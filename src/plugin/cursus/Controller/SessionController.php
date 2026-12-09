@@ -146,6 +146,24 @@ class SessionController extends AbstractCrudController
     }
 
     /**
+     * CEP : la fiche d'une session du catalogue doit rester visible sans connexion. Elle passait
+     * par la lecture générique `GET /cursus_session/{id}`, fermée aux visiteurs depuis le
+     * 05.11.2026 (fb38c0690c) : page blanche et pop-up de connexion. Cette route ne contrôle que
+     * le droit d'ouvrir la formation, comme la liste des séances de la session.
+     *
+     * @Route("/{id}/open", name="apiv2_cursus_session_open", methods={"GET"})
+     * @EXT\ParamConverter("session", class="Claroline\CursusBundle\Entity\Session", options={"mapping": {"id": "uuid"}})
+     */
+    public function openAction(Session $session): JsonResponse
+    {
+        $this->checkPermission('OPEN', $session, [], true);
+
+        return new JsonResponse(
+            $this->serializer->serialize($session, $this->options['get'] ?? [])
+        );
+    }
+
+    /**
      * @Route("/{id}/pdf", name="apiv2_cursus_session_download_pdf", methods={"GET"})
      * @EXT\ParamConverter("session", class="Claroline\CursusBundle\Entity\Session", options={"mapping": {"id": "uuid"}})
      */

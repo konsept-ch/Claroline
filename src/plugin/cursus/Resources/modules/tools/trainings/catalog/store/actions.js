@@ -50,7 +50,7 @@ actions.openSession = (sessionId = null, force = false) => (dispatch, getState) 
     if (force || isEmpty(currentSession) || currentSession.id !== sessionId) {
       return dispatch({
         [API_REQUEST]: {
-          url: ['apiv2_cursus_session_get', {id: sessionId}],
+          url: ['apiv2_cursus_session_open', {id: sessionId}],
           silent: true,
           success: (data) => dispatch(actions.loadSession(data))
         }
