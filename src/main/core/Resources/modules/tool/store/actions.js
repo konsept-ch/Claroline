@@ -95,6 +95,10 @@ actions.fetch = (toolName, context) => (dispatch) => {
 actions.closeTool = (toolName, context) => ({
   [API_REQUEST] : {
     silent: true,
+    // CEP : fermer un outil sert seulement au suivi du temps passé. Un visiteur anonyme qui
+    // quitte un outil qu'il n'avait pas le droit d'ouvrir (l'Accueil du bureau) reçoit un 401 :
+    // il ne doit pas rouvrir la fenêtre de connexion par-dessus la page suivante.
+    forceReauthenticate: false,
     url: ['apiv2_tool_close', {name: toolName, context: context.type, contextId: get(context, 'data.id', null)}],
     request: {
       method: 'PUT'
